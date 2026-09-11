@@ -10,6 +10,15 @@ echo "== host =="
 echo "  $(hostname) | $(nvidia-smi --query-gpu=index,name --format=csv,noheader 2>/dev/null | tr '\n' ' ')"
 df -h /usr1 | tail -1 | awk '{print "  /usr1: "$4" free ("$5" used)"}'
 
+echo "== env =="
+if ! command -v python >/dev/null 2>&1; then
+  echo "  FAIL  no \`python\` on PATH — the f1tenth env is not active."
+  echo "        mamba env create -f environment.yml && conda activate f1tenth && pip install -e ."
+  exit 1
+fi
+echo "  python: $(command -v python) ($(python -V 2>&1))"
+[ "${CONDA_DEFAULT_ENV:-}" = "f1tenth" ] || echo "  WARN  CONDA_DEFAULT_ENV=${CONDA_DEFAULT_ENV:-none}, expected f1tenth"
+
 echo "== toolchain =="
 chk "python >= 3.10"        'python -c "import sys; assert sys.version_info >= (3,10)"'
 chk "torch"                 'python -c "import torch"'
