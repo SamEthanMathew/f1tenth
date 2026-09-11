@@ -1,0 +1,32 @@
+name: f1tenth
+channels: [conda-forge, nvidia]
+dependencies:
+  - python=3.11
+  - pip
+  - numpy<2
+  - scipy
+  - opencv
+  - pyyaml
+  - tqdm
+  - matplotlib
+  - pandas
+  - pyarrow
+  - pip:
+      # torch: install the CUDA 12.4 wheels explicitly, conda-forge builds are cpu-only here
+      - --extra-index-url https://download.pytorch.org/whl/cu124
+      - torch==2.5.1
+      - torchvision==0.20.1
+      - transformers>=4.49
+      - accelerate
+      - qwen-vl-utils          # Cosmos-Reason / Alpamayo share the Qwen2.5-VL preprocessing path
+      - huggingface_hub
+      - av                     # video decode
+      - mcap
+      - mcap-ros2-support      # read ros2 .mcap bags without sourcing ROS
+      - onnx
+      - onnxruntime-gpu
+      - tensorboard
+      - rich
+      - typer
+      - pydantic>=2
+      - pytest

@@ -1,0 +1,56 @@
+# Student = the "mini model" we actually deploy. Must clear real-time budget on Jetson.
+name: tinydrive
+
+budget:
+  target_hz: 50
+  max_params_m: 15
+  max_latency_ms: 20              # measured on-device, fp16 TensorRT
+
+model:
+  modalities: [camera, lidar]     # camera | lidar | both
+  camera_backbone: resnet18       # timm name; imagenet-pretrained
+  camera_out_dim: 256
+  lidar_encoder:
+    beams: 1080
+    downsample: 4
+    hidden: 128
+  fusion: concat                  # concat | film | xattn
+  temporal:
+    type: gru
+    hidden: 256
+    history: 4                    # past frames fed to the student
+  heads:
+    waypoints: {n: 10, dim: 2}
+    speed: {dim: 1}
+    maneuver: {n_classes: 7}
+
+distill:
+  # Teacher supervises the student; the human demo is a regulariser, not the main signal.
+  loss_weights:
+    waypoints_l1: 1.0
+    speed_l1: 0.3
+    maneuver_ce: 0.2
+    human_drive_l1: 0.1
+    reasoning_embed_cos: 0.0      # >0 enables aux distillation of the teacher's text embedding
+  teacher_confidence_weighting: true
+
+train:
+  epochs: 40
+  batch_size: 64
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  scheduler: cosine
+  warmup_epochs: 2
+  grad_clip: 1.0
+  amp: bf16
+  device: "cuda:1"
+  num_workers: 8
+  seed: 0
+  log_every: 50
+  ckpt_root: checkpoints
+  run_root: runs
+
+augment:
+  color_jitter: 0.2
+  random_resized_crop: [0.85, 1.0]
+  horizontal_flip: true           # NOTE: must also negate waypoint y + swap L/R maneuver class

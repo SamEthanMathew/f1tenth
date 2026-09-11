@@ -1,0 +1,47 @@
+# Teacher = large driving VLM, run OFFLINE to label data. Never in the control loop.
+name: alpamayo2
+
+model:
+  # TODO(pin-me): replace with the real NVIDIA Alpamayo-2 repo id + revision once access
+  # is confirmed. Until then `fallback` below drives the whole pipeline end to end.
+  repo_id: "nvidia/Alpamayo-2"
+  revision: null
+  fallback:
+    repo_id: "nvidia/Cosmos-Reason2-2B"
+    local_dir: "/usr1/home/semathew/hf-cache/hub/models--nvidia--Cosmos-Reason2-2B"
+  dtype: bfloat16
+  device: "cuda:1"                # GPU 1 is the lab default; see reference-riddle
+  attn_implementation: sdpa
+
+input:
+  n_frames: 8                     # temporal context handed to the VLM
+  frame_stride: 3                 # ~0.3 s apart at 30 fps -> ~2.4 s of history
+  resize: [448, 448]
+
+generate:
+  max_new_tokens: 512
+  temperature: 0.2
+  top_p: 0.9
+  batch_size: 4
+  seed: 0
+
+# What we ask the teacher to emit. Schema enforced in src/f1tenth_vlm/teacher/schema.py
+labels:
+  maneuver: true                  # discrete class: straight | turn_left | turn_right | brake | overtake_left | overtake_right | recover
+  waypoints: true                 # 10 future (x, y) in ego frame, metres
+  target_speed: true              # m/s
+  reasoning: true                 # short chain-of-causation string, kept for aux distillation + debugging
+  racing_line_hint: true          # apex side: left | right | center
+
+quality:
+  # Cheap filters before a label is allowed into the dataset.
+  require_valid_json: true
+  max_waypoint_jump: 0.6          # m between consecutive waypoints
+  reject_if_speed_gt: 8.0         # m/s, faster than an F1/10th car does indoors
+  agreement_with_human_drive:
+    enabled: true
+    max_steer_delta_rad: 0.35     # flag teacher labels that disagree hard with the human demo
+
+output:
+  root: data/labels
+  format: jsonl

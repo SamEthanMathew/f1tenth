@@ -1,0 +1,21 @@
+# Teacher-side image: CUDA + transformers for offline Alpamayo-2 labeling.
+# Build on Riddle only after confirming /usr0 has room (see feedback-workflow hard rules).
+FROM nvidia/cuda:12.4.0-devel-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 \
+    HF_HOME=/hf-cache
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3.11 python3.11-venv python3-pip git ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+COPY pyproject.toml ./
+COPY src ./src
+RUN python3.11 -m pip install --no-cache-dir -e . \
+    && python3.11 -m pip install --no-cache-dir \
+       torch==2.5.1 torchvision==0.20.1 --extra-index-url https://download.pytorch.org/whl/cu124 \
+    && python3.11 -m pip install --no-cache-dir transformers accelerate qwen-vl-utils av pydantic typer
+
+# Mount instead of copying: -v /usr1/home/semathew/hf-cache:/hf-cache -v $PWD/data:/workspace/data
+CMD ["bash"]

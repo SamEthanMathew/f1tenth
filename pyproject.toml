@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "f1tenth-vlm"
+version = "0.1.0"
+description = "Alpamayo-2 teacher -> TinyDrive student distillation for the F1/10th platform"
+requires-python = ">=3.10"
+
+[project.scripts]
+f1tenth-vlm = "f1tenth_vlm.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

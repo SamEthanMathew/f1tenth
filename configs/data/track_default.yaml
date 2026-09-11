@@ -1,0 +1,38 @@
+# Data extraction + packing config. One file per track/session set.
+name: track_default
+description: "F1/10th indoor track — default collection profile"
+
+bag:
+  root: data/raw
+  format: mcap                    # mcap | db3
+  topics:
+    image:  /camera/color/image_raw/compressed
+    scan:   /scan
+    odom:   /odom
+    drive:  /drive                # ackermann_msgs/AckermannDriveStamped (human demo = supervision floor)
+    imu:    /camera/imu
+
+sync:
+  ref_topic: image
+  max_dt_ms: 25                   # drop a sample if any topic is further than this from the ref stamp
+  out_root: data/interim
+
+frames:
+  resize: [704, 396]              # keep 16:9; teacher resizes again internally
+  jpeg_quality: 92
+  stride: 1                       # keep every Nth synced frame
+
+# Future trajectory target, expressed in the ego frame at t0.
+horizon:
+  n_waypoints: 10
+  dt: 0.1                         # s between waypoints -> 1.0 s lookahead
+  min_speed: 0.3                  # m/s; below this the car is parked, drop the sample
+
+split:
+  by: session                     # never split mid-lap, it leaks
+  val_fraction: 0.15
+  seed: 0
+
+pack:
+  out_root: data/datasets
+  shard_size: 2000                # samples per shard

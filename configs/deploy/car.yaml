@@ -1,0 +1,32 @@
+# On-car inference. Runs the student only.
+name: car
+
+vehicle:
+  wheelbase: 0.324                # m, standard F1/10th chassis
+  max_steer_rad: 0.41
+  max_speed: 5.0                  # m/s, raise only after closed-loop eval passes
+
+runtime:
+  backend: tensorrt               # tensorrt | onnxruntime | torch
+  precision: fp16
+  engine: checkpoints/dev/tinydrive.plan
+  warmup_iters: 20
+
+ros:
+  node_name: tinydrive_node
+  sub:
+    image: /camera/color/image_raw/compressed
+    scan: /scan
+    odom: /odom
+  pub:
+    drive: /drive
+    debug: /tinydrive/debug
+  rate_hz: 50
+
+safety:
+  # Hard limits enforced after the net, in code, not learned.
+  enable_lidar_estop: true
+  estop_min_range: 0.35           # m in the forward cone
+  estop_cone_deg: 30
+  max_steer_rate: 3.0             # rad/s
+  deadman_timeout_ms: 200         # no fresh inference -> zero throttle
