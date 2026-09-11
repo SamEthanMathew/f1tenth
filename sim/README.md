@@ -9,7 +9,7 @@ SSH client and Foxglove.
 
 You get three things over one SSH tunnel:
 
-1. the simulator's 3D window, in your browser (noVNC);
+1. the simulator's 3D window, in your browser (noVNC) — reachable from any machine on the CMU network, password-protected;
 2. every sensor stream live, in Foxglove (LiDAR, front camera, IMU, odometry, lap/collision counters);
 3. a terminal where **W/A/S/D drive the car**.
 
@@ -94,21 +94,16 @@ the Foxglove bridge, the Unity simulator on GPU 1, presses the sim's *Connect* t
 and finally opens the keyboard-teleop pane. It ends by printing the exact `ssh -L` command
 for your laptop.
 
-### On your laptop
-
-```bash
-ssh -L 6080:localhost:6080 -L 8765:localhost:8765 <andrewid>@riddle.autonomy.ri.cmu.edu
-```
-
-(All ports on the server are bound to `localhost` only, so this tunnel is the only way in.)
+### On your laptop / any lab machine
 
 | You want | Do this |
 |---|---|
-| **See the simulator** | open http://localhost:6080/vnc.html → *Connect*. You'll see the car on the track. Click the ≡ icon (top-left) for the sim's own menu (camera view, graphics quality, reset). If the toggle there says *Disconnected*, click it once. |
-| **See sensor data live** | open Foxglove ([desktop app](https://foxglove.dev/download) or https://app.foxglove.dev) → *Open connection* → `ws://localhost:8765`. Then *Layout → Import* and pick `AutoDRIVE-RoboRacer-Sim-Racing/foxglove/AutoDRIVE RoboRacer Sim Racing League.json` (copy it to your laptop once with `scp`). That layout has LiDAR, camera, IMU, odometry and lap panels wired to the right topics. |
-| **Drive with WASD** | on Riddle: `tmux attach -t autodrive`, then `Ctrl-b 5` to go to the `teleop` window. Keys only work while that pane has focus. `Ctrl-b d` detaches without stopping anything. |
+| **See the simulator** (no SSH needed) | open **http://riddle.autonomy.ri.cmu.edu:6080/vnc.html** from anywhere on the CMU network (VPN works) → *Connect* → enter the VNC password (`up.sh` prints it; it's in `~/.vnc/autodrive.passwd.txt` of whoever started the stack — ask them). You'll see the car on the track. Click the ≡ icon (top-left) for the sim's own menu (camera view, graphics quality, reset). If the toggle there says *Disconnected*, click it once. Several people can be connected at once; everyone sees and controls the same window. |
+| **Drive from the browser** (no SSH needed) | in the sim's ≡ menu click *Autonomous* to switch it to *Manual*, click into the 3D view, and use the sim's own keys (W/A/S/D). Switch back to *Autonomous* to hand control to ROS. |
+| **See sensor data live** | this one needs a tunnel (it's an unauthenticated ROS websocket, so it stays on localhost): `ssh -L 8765:localhost:8765 <andrewid>@riddle.autonomy.ri.cmu.edu`, then open Foxglove ([desktop app](https://foxglove.dev/download) or https://app.foxglove.dev) → *Open connection* → `ws://localhost:8765`. Then *Layout → Import* and pick `AutoDRIVE-RoboRacer-Sim-Racing/foxglove/AutoDRIVE RoboRacer Sim Racing League.json` (copy it to your laptop once with `scp`). That layout has LiDAR, camera, IMU, odometry and lap panels wired to the right topics. |
+| **Drive through ROS with WASD** | on Riddle: `tmux attach -t autodrive`, then `Ctrl-b 5` to go to the `teleop` window. Keys only work while that pane has focus. `Ctrl-b d` detaches without stopping anything. This is the path that exercises the same topics your autonomy code will use. |
 
-Teleop keys:
+ROS teleop keys:
 
 ```
 W / S   throttle  +0.2 / -0.2      (range -1..1, it's a setpoint: press W a few times)
@@ -170,6 +165,8 @@ Environment variables read by `sim/up.sh`:
 | `AUTODRIVE_GPU` | `1` | GPU as numbered by `nvidia-smi` |
 | `AUTODRIVE_DISPLAY` | `7` | X display number (VNC port = 5900 + this) |
 | `NOVNC_PORT` | `6080` | browser port for the sim window |
+| `NOVNC_BIND` | `0.0.0.0` | set to `127.0.0.1` to make the sim window tunnel-only again |
+| `VNC_PASS_FILE` | `~/.vnc/autodrive.passwd` | x11vnc password file; generated on first run, plaintext copy in `*.txt`. Not in git. |
 | `FOXGLOVE_PORT` | `8765` | Foxglove websocket port |
 | `AUTODRIVE_DIR` | `~semathew/AutoDRIVE-RoboRacer-Sim-Racing` | simulator checkout |
 | `NOVNC_DIR` | `~semathew/novnc` | noVNC web client |
@@ -184,6 +181,7 @@ Environment variables read by `sim/up.sh`:
 | `bridge did not open :4567` | `docker ps` — another user's container may own the port. Or you're not in the `docker` group. |
 | Sim window is black / sim crashed | `tail /tmp/autodrive-$USER/sim.log`. `Vulkan renderer=[AMD Ryzen…]` means the wrong GPU index; `Couldn't … /dev/nvidia*` means you're not in `vglusers`. |
 | Sim shows *Disconnected* and no sensor data | click the ≡ menu → the *Disconnected* toggle. Bridge must already be up (it is, if `up.sh` got past step 2). |
+| noVNC page loads but says *Failed to connect* / wrong password | the password is 8 chars, case-sensitive, in `~/.vnc/autodrive.passwd.txt` of the user who ran `up.sh`. Delete both `~/.vnc/autodrive.passwd*` files and re-run `up.sh` to rotate it. |
 | Foxglove connects but panels are empty | the sim isn't connected to the bridge (above), or you imported the layout before connecting — reconnect. |
 | Keys do nothing | you're not in the `teleop` tmux window, or teleop exited — press Enter there to see its state; re-run `docker exec -it autodrive_devkit /entrypoint.sh ros2 run autodrive_roboracer teleop_keyboard`. |
 | Car spins in place / drives into wall | that's you. `R` resets. |
@@ -192,7 +190,7 @@ Environment variables read by `sim/up.sh`:
 
 ```
  laptop ── ssh -L ──▶ Riddle
-                       ├─ Xvfb :7 ─▶ x11vnc :5907 ─▶ websockify/noVNC :6080   (sim window)
+                       ├─ Xvfb :7 ─▶ x11vnc :5907 (loopback, VNC password) ─▶ websockify/noVNC 0.0.0.0:6080  (sim window, LAN)
                        ├─ Unity sim  (Vulkan on RTX 4090 #1, window on :7) ──socket.io──▶ :4567
                        └─ docker autodrive_devkit  (--network=host, ROS_LOCALHOST_ONLY=1)
                             ├─ autodrive_bridge   (socket.io server :4567 ⇄ ROS 2 topics)

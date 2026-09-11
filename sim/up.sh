@@ -2,7 +2,7 @@
 # Bring up the AutoDRIVE RoboRacer simulator + ROS 2 devkit for headless/SSH use.
 # Everything lands in a tmux session; see sim/README.md for how to view and drive.
 #
-#   host   : Xvfb :N  -> x11vnc (loopback) -> noVNC/websockify :6080   (sim window)
+#   host   : Xvfb :N  -> x11vnc (loopback, VNC password) -> noVNC/websockify :6080 on the LAN (sim window)
 #   host   : Unity sim (Vulkan on GPU $AUTODRIVE_GPU), connects to bridge on :4567
 #   docker : autodrive_bridge (ROS 2 Humble), foxglove_bridge :8765, teleop_keyboard
 set -euo pipefail
@@ -13,6 +13,8 @@ NOVNC_DIR=${NOVNC_DIR:-/usr1/home/semathew/novnc}
 DISPLAY_NUM=${AUTODRIVE_DISPLAY:-7}
 GPU_INDEX=${AUTODRIVE_GPU:-1}          # nvidia-smi index
 NOVNC_PORT=${NOVNC_PORT:-6080}
+NOVNC_BIND=${NOVNC_BIND:-0.0.0.0}          # 127.0.0.1 = tunnel-only
+VNC_PASS_FILE=${VNC_PASS_FILE:-$HOME/.vnc/autodrive.passwd}   # x11vnc -storepasswd format; never commit
 FOXGLOVE_PORT=${FOXGLOVE_PORT:-8765}
 SIM_W=1600; SIM_H=900
 VK_DEVICE=$((GPU_INDEX + 1))          # Unity/Vulkan enumerates the Ryzen iGPU as device 0
@@ -27,6 +29,12 @@ if tmux has-session -t "$SESSION" 2>/dev/null; then
   echo "tmux session '$SESSION' already exists; run sim/down.sh first (or tmux attach -t $SESSION)"; exit 1
 fi
 [ -x "$PY" ] || { echo "missing $HERE/.venv — see sim/README.md (setup)"; exit 1; }
+if [ ! -f "$VNC_PASS_FILE" ]; then
+  mkdir -p "$(dirname "$VNC_PASS_FILE")"; chmod 700 "$(dirname "$VNC_PASS_FILE")"
+  VNC_PASS=$("$PY" -c 'import secrets,string; print("".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(8)))')  # VNC auth caps at 8 chars
+  x11vnc -storepasswd "$VNC_PASS" "$VNC_PASS_FILE" >/dev/null 2>&1
+  echo "$VNC_PASS" >"$VNC_PASS_FILE.txt"; chmod 600 "$VNC_PASS_FILE" "$VNC_PASS_FILE.txt"
+fi
 docker image inspect "$IMAGE" >/dev/null 2>&1 || {
   echo "building $IMAGE ..."
   docker build -t "$IMAGE" -f "$HERE/devkit.Dockerfile" "$UPSTREAM/autodrive_devkit"
@@ -37,9 +45,9 @@ tmux new-session -d -s "$SESSION" -n display -c "$HERE"
 tmux send-keys -t "$SESSION:display" "
 Xvfb :$DISPLAY_NUM -screen 0 ${SIM_W}x${SIM_H}x24 +extension GLX +render -noreset >$LOG/xvfb.log 2>&1 &
 echo \$! >$LOG/xvfb.pid; sleep 2
-x11vnc -display :$DISPLAY_NUM -localhost -rfbport $VNC_PORT -nopw -forever -shared -noxdamage -quiet >$LOG/x11vnc.log 2>&1 &
+x11vnc -display :$DISPLAY_NUM -localhost -rfbport $VNC_PORT -rfbauth $VNC_PASS_FILE -forever -shared -noxdamage -quiet >$LOG/x11vnc.log 2>&1 &
 echo \$! >$LOG/x11vnc.pid
-$PY -m websockify --web $NOVNC_DIR 127.0.0.1:$NOVNC_PORT 127.0.0.1:$VNC_PORT >$LOG/novnc.log 2>&1 &
+$PY -m websockify --web $NOVNC_DIR $NOVNC_BIND:$NOVNC_PORT 127.0.0.1:$VNC_PORT >$LOG/novnc.log 2>&1 &
 echo \$! >$LOG/novnc.pid
 echo 'display up: Xvfb :$DISPLAY_NUM, vnc :$VNC_PORT, novnc :$NOVNC_PORT'; wait" Enter
 
@@ -80,12 +88,12 @@ tmux select-window -t "$SESSION:teleop"
 
 cat <<MSG
 
-AutoDRIVE is up in tmux session '$SESSION'.  From your laptop:
+AutoDRIVE is up in tmux session '$SESSION'.
 
-  ssh -L $NOVNC_PORT:localhost:$NOVNC_PORT -L $FOXGLOVE_PORT:localhost:$FOXGLOVE_PORT $USER@$(hostname -f)
-
-  sim window   : http://localhost:$NOVNC_PORT/vnc.html   (click Connect)
-  sensor view  : Foxglove -> Open connection -> ws://localhost:$FOXGLOVE_PORT
+  sim window   : http://$(hostname -f):$NOVNC_PORT/vnc.html   from any machine on the CMU network
+                 VNC password: $(cat "$VNC_PASS_FILE.txt")   (file: $VNC_PASS_FILE.txt)
+  sensor view  : needs a tunnel:  ssh -L $FOXGLOVE_PORT:localhost:$FOXGLOVE_PORT $USER@$(hostname -f)
+                 then Foxglove -> Open connection -> ws://localhost:$FOXGLOVE_PORT
                  then import layout: $UPSTREAM/foxglove/*.json
   drive (WASD) : tmux attach -t $SESSION    (window 'teleop'; keys go to that pane)
   tear down    : $HERE/down.sh
