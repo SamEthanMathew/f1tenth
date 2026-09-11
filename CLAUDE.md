@@ -25,3 +25,4 @@ student, TinyDrive, is distilled from those labels and is the only thing that ru
 Scaffold only. Implemented: configs, schema, prompts, teacher client, student model, losses,
 train loop, ONNX export. Stubbed (`NotImplementedError`): bag extraction, dataset packing,
 closed-loop sim eval, on-car TensorRT inference. Stage 1 (record a lap) unblocks the rest.
+AutoDRIVE RoboRacer sim is installed and runnable headless via `sim/up.sh` (see `sim/README.md`).

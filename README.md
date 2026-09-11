@@ -57,6 +57,12 @@ pip install -e .
 ./scripts/doctor.sh
 ```
 
+## Simulator (AI Maker Space)
+
+The AutoDRIVE RoboRacer simulator is set up on the AI Maker Space server (Riddle) with the
+ROS 2 bridge, keyboard teleop, and a Foxglove sensor dashboard, all usable over SSH.
+**See [`sim/README.md`](sim/README.md)** for access, `sim/up.sh` / `sim/down.sh`, and the topic list.
+
 ## Open decisions (see docs/DECISIONS.md)
 
 1. **Alpamayo-2 weights** — the HF repo id in `configs/teacher/alpamayo2.yaml` is a
