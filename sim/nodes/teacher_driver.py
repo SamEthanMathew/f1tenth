@@ -93,12 +93,13 @@ class Driver(Node):
             hx = np.interp(ts, P[:, 0], P[:, 1]); hy = np.interp(ts, P[:, 0], P[:, 2]); hyaw = np.interp(ts, P[:, 0], np.unwrap(P[:, 3]))
             buf = io.BytesIO()
             np.savez(buf, frames=frames, hist_xyz=np.stack([hx, hy, np.zeros(16)], -1).astype(np.float32), hist_yaw=hyaw.astype(np.float32),
-                     nav_text=np.array(self.a.nav or ""), ego_scale=np.float32(self.a.ego_scale), n=np.int64(1))
+                     nav_text=np.array(self.a.nav or ""), ego_scale=np.float32(self.a.ego_scale), n=np.int64(1), max_gen=np.int64(self.a.max_gen))
             req = urllib.request.Request(self.a.server, data=buf.getvalue(), method="POST")
             t_req = time.time()
             with urllib.request.urlopen(req, timeout=30) as resp:
                 d = np.load(io.BytesIO(resp.read()), allow_pickle=True)
             pred = d["pred"][0]                         # (64,3) ego frame at t0
+            pred = pred[: max(3, int(round(self.a.exec_horizon / 0.1)))]   # execute only the first exec_horizon seconds
             lat = time.time() - t_req
             # ego(t0) -> world
             x0, y0, yaw0 = hx[-1], hy[-1], hyaw[-1]
@@ -148,7 +149,7 @@ class Driver(Node):
         err = v_t - self.speed
         self.i_err = float(np.clip(self.i_err + err / 30, -2, 2))
         thr = 0.08 + 0.02 * v_t + 0.05 * err + 0.02 * self.i_err
-        thr = float(np.clip(thr, 0.0, 0.3))
+        thr = float(np.clip(thr, 0.0, self.a.max_throttle))
         if v_t > 0.1 and self.speed < 0.05:
             thr = max(thr, 0.12)
         if v_t <= 0.05:
@@ -175,6 +176,9 @@ def main():
     p.add_argument("--reset", action="store_true")
     p.add_argument("--auto-exposure", type=int, default=1)
     p.add_argument("--creep", type=float, default=0.35)
+    p.add_argument("--max-gen", type=int, default=256, help="CoC token budget; fewer tokens = lower latency")
+    p.add_argument("--exec-horizon", type=float, default=6.4, help="seconds of each plan that pure pursuit is allowed to track")
+    p.add_argument("--max-throttle", type=float, default=0.3)
     p.add_argument("--creep-clear", type=float, default=0.25, help="only creep if nearest wall is farther than this (m)")
     p.add_argument("--kick", type=float, default=2.0, help="drive straight this many seconds first so history is non-trivial")
     a = p.parse_args()

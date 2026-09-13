@@ -90,3 +90,26 @@ forward first-person view and none changes the sensor topic.
 Decision update: with the nose camera the zero-shot **trajectories are usable as labels beyond
 ~1.5 s** and the earlier "do not label with zero-shot trajectories" is relaxed to "label, but
 report CV/CTRV and prefer the SFT'd expert if it wins on the probe". E6c stays planned.
+
+### Closed-loop knob sweep (nose camera): slower / faster-query / shorter-horizon
+
+User-requested changes on `sim/nodes/teacher_driver.py` (runs `teacher_drive_f`, session `sim_teacher05`):
+`--max-speed 0.4 --max-throttle 0.16 --lookahead 0.6 --period 0.1 --max-gen 64 --exec-horizon 2.0`
+(execute only the first 2 s of each 6.4 s plan; cap CoC at 64 tokens).
+
+| run | query rate | latency | speed med/p90 | collisions |
+|---|---|---|---|---|
+| baseline nose (drive_c) | 1.11 Hz | 0.70 s | 0.86 / 1.96 | 26.7/min |
+| slow + fast-query + 2 s horizon (drive_f) | 1.25 Hz | 0.71 s | 0.73 / 1.42 | **20.7/min** |
+
+Findings:
+- **Latency is a hard floor ~0.70 s** regardless of `--period` or `--max-gen` (64 vs 256 identical):
+  it's the VLM forward + diffusion action decode, not CoC length. So the teacher **cannot be
+  queried faster than ~1.3–1.4 Hz** at N=1 on one 4090. "Increase query rate" is capped here.
+- Lower speed + shorter executed horizon **reduced collisions ~22%** (26.7 → 20.7/min) — real but
+  far from a driver. Shorter lookahead (0.6 m) made pure-pursuit steering thrash rail-to-rail
+  (timeline), so the horizon cut helped, the lookahead cut hurt.
+- Speed still overshoots the cap (p90 1.4–2 m/s vs 0.4 target): the sim throttle→speed curve is
+  steep with a friction floor, and post-collision `v_pred` spikes (up to 9 m/s) feed the PI loop.
+- Confirms D1 again: the fix is offline labelling + a real controller (pure pursuit tuned for the
+  car, or the student itself), not driving the loop with the VLM. No further tracker tuning planned.
