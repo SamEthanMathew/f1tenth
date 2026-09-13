@@ -23,6 +23,7 @@ dependencies:
       - av                     # video decode
       - mcap
       - mcap-ros2-support      # read ros2 .mcap bags without sourcing ROS
+      - rosbags               # read ros2 .db3/.mcap bags without sourcing ROS (sim records db3)
       - onnx
       - onnxruntime-gpu
       - tensorboard

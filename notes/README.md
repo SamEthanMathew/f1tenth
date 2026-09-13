@@ -29,6 +29,7 @@ one of them in the same commit.
 | [08_risks_and_open_questions.md](08_risks_and_open_questions.md) | Ranked risks, what kills the paper, and the fallback for each |
 | [09_related_work.md](09_related_work.md) | Annotated bibliography with links |
 | [10_roadmap.md](10_roadmap.md) | Phased plan mapped onto the pipeline stages |
+| [11_phase1_probe_results.md](11_phase1_probe_results.md) | Phase-1 gate result on sim: teacher trajectories = history extrapolation; reasoning sees corners |
 
 Conventions: ego frame is +x forward, +y left, metres, origin at rear axle (see
 `docs/DATA_SPEC.md`). "Teacher" always means the offline VLA; "student" always means the

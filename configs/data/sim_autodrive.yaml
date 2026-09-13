@@ -1,0 +1,40 @@
+# Data extraction config for AutoDRIVE RoboRacer sim bags (scripts/01a_record_sim.sh).
+# Sim streams everything at ~11 Hz from one bridge loop; camera is 192x108 rgb8 natively.
+name: sim_autodrive
+description: "AutoDRIVE RoboRacer sim — probe / dev collection profile"
+
+bag:
+  root: data/raw
+  format: db3                     # ros2 bag default storage in the devkit container
+  topics:
+    image:  /autodrive/roboracer_1/front_camera     # sensor_msgs/Image rgb8
+    scan:   /autodrive/roboracer_1/lidar            # sensor_msgs/LaserScan, 1082 beams
+    odom:   /autodrive/roboracer_1/odom             # nav_msgs/Odometry
+    steer:  /autodrive/roboracer_1/steering         # std_msgs/Float32, applied steering
+    throttle: /autodrive/roboracer_1/throttle       # std_msgs/Float32, applied throttle
+    imu:    /autodrive/roboracer_1/imu
+
+sync:
+  ref_topic: image
+  max_dt_ms: 60                   # streams are ~90 ms apart; 60 ms = "same bridge tick"
+  stamp: bag                      # bag | header — bridge header stamps are not trusted yet
+  out_root: data/interim
+
+frames:
+  resize: null                    # keep native 192x108; the teacher's processor upsamples anyway
+  jpeg_quality: 95
+  stride: 1
+
+horizon:
+  n_waypoints: 10
+  dt: 0.1
+  min_speed: 0.3
+
+split:
+  by: session
+  val_fraction: 0.15
+  seed: 0
+
+pack:
+  out_root: data/datasets
+  shard_size: 2000
