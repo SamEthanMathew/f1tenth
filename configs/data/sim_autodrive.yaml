@@ -7,7 +7,7 @@ bag:
   root: data/raw
   format: db3                     # ros2 bag default storage in the devkit container
   topics:
-    image:  /autodrive/roboracer_1/front_camera     # sensor_msgs/Image rgb8
+    image:  /autodrive/roboracer_1/front_camera     # sensor_msgs/Image rgb8 (192x108 stock; 640x360 with sim/patch_frontcam.py)
     scan:   /autodrive/roboracer_1/lidar            # sensor_msgs/LaserScan, 1082 beams
     odom:   /autodrive/roboracer_1/odom             # nav_msgs/Odometry
     steer:  /autodrive/roboracer_1/steering         # std_msgs/Float32, applied steering
@@ -21,9 +21,12 @@ sync:
   out_root: data/interim
 
 frames:
-  resize: null                    # keep native 192x108; the teacher's processor upsamples anyway
+  resize: null                    # patched sim (sim/patch_frontcam.py): 640x360 nose camera, D435-like FOV
   jpeg_quality: 95
   stride: 1
+  auto_exposure:                  # the sim scene is dim with 'Scene Light' off; mimic a camera AE
+    target_p95: 200
+    max_gain: 4.0
 
 horizon:
   n_waypoints: 10

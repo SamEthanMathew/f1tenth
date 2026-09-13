@@ -115,6 +115,10 @@ def extract_session(bag_path: Path, cfg: dict, out_root: Path) -> Path:
         if not keep[i]:
             continue
         img = ref["rgb"][i]
+        ae = fr.get("auto_exposure")
+        if ae:
+            g = min(float(ae.get("max_gain", 4.0)), ae.get("target_p95", 200) / max(float(np.percentile(img, 95)), 1.0))
+            img = np.clip(img.astype(np.float32) * g, 0, 255).astype(np.uint8)
         if fr.get("resize"):
             img = cv2.resize(img, tuple(fr["resize"]), interpolation=cv2.INTER_AREA)
         fp = out / "frames" / f"{n_out:06d}.jpg"

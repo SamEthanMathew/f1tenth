@@ -50,3 +50,17 @@ Zero-shot Alpamayo-1.5-10B on AutoDRIVE RoboRacer frames (192×108, chase-cam):
 1. One real-car lap → rerun `scripts/02b_teacher_probe.sh <session>` on 640×480 frames.
 2. If still ≤ CTRV: SFT action expert on FTG-lap odometry futures (recipes repo), rerun.
 3. Meanwhile: E1a/E2a student baselines on sim data; masked teacher for decision labels only.
+
+## Addendum (same day): nose camera in the sim — done
+
+The compiled Unity scene (`level0`, Unity 2022.3.52) is editable with UnityPy. The published
+sensor is camera `Roboracer/Sensors/Cameras/Preview` at (0, 0.20, −0.175) m in the car frame —
+17.5 cm *behind* the origin — rendering to RenderTexture "RoboRacer 1 Camera" 192×108. The LIDAR
+object is at (0, 0.146, +0.113). `sim/patch_frontcam.py` copies the sim to
+`~/autodrive_sim_frontcam`, moves that camera to (0, 0.16, 0.13) pitched 5° down, sets vFOV 42°
+(→ ~69° horizontal at 16:9, i.e. a RealSense D435 colour stream) and the RT to 640×360. Start with
+`AUTODRIVE_DIR=~/autodrive_sim_frontcam sim/up.sh`. Cost: topic rate drops 11 → ~7.6 Hz.
+Lighting: use the menu's "Scene Light" *off* state (even, dim) + auto-exposure in extraction
+(`frames.auto_exposure`); the "on" state is one harsh directional light with blown highlights.
+Six spectator views exist (Driver's/Bird's/God's Eye, Dashcam, Rearcam, Trackcam); none is a
+forward first-person view and none changes the sensor topic.
