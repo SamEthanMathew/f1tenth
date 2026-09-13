@@ -113,3 +113,30 @@ Findings:
   steep with a friction floor, and post-collision `v_pred` spikes (up to 9 m/s) feed the PI loop.
 - Confirms D1 again: the fix is offline labelling + a real controller (pure pursuit tuned for the
   car, or the student itself), not driving the loop with the VLM. No further tracker tuning planned.
+
+### Slowing the car further (to help the VLM), nose camera
+
+Monotonic: slower car → fewer collisions (the ~0.7 s-latency plan stays valid over less distance).
+
+| target speed | actual speed med/p90 | cross-track | collisions |
+|---|---|---|---|
+| 0.8 m/s (drive_c) | 0.86 / 1.96 | 0.35 | 26.7/min |
+| 0.4 m/s (drive_f) | 0.73 / 1.42 | 0.37 | 20.7/min |
+| **0.2 m/s (drive_g)** | **0.58 / 1.30** | 0.33 | **13.5/min** |
+
+At 0.2 m/s the teacher-driven path (`runs/teacher_drive_g/map.png`) tracks the reference laps
+around the whole figure-8 for the first time; remaining collisions cluster at the two tight
+corners and the bottom pinch. Notes:
+- Actual speed (0.58) stays above the 0.2 target: the sim throttle→speed curve is steep with a
+  friction floor, so the PI loop overshoots, and post-collision `v_pred` spikes feed it.
+- A **hard brake governor made it far worse** (drive_h: 56/min): −throttle *reverses* this sim's
+  car, so braking above a cap causes violent forward/back thrash. Overspeed handling is now
+  coast-only (throttle→0), never negative. This is the only safe way to cap speed here.
+- Infra: with the 640×360 render texture the sim uses ~1950 MB on GPU 1, leaving the teacher at
+  the 24 GB edge → intermittent OOM. Fixed with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`
+  in `scripts/02c_teacher_server.sh`; `--device` selects the GPU.
+
+Takeaway for the VLM: slowing the car is the single most effective closed-loop lever (halved
+collisions), because it hides the latency — but it does not make the VLM a controller. The
+open-loop labels are already good (teacher > physics); the closed loop is bounded by latency,
+not by how well the VLM "responds".

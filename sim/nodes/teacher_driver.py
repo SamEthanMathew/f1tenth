@@ -154,6 +154,8 @@ class Driver(Node):
             thr = max(thr, 0.12)
         if v_t <= 0.05:
             thr = 0.0
+        if self.speed > 1.4 * max(v_t, 0.15):
+            thr = 0.0                                      # coast when overspeed (braking with -throttle reverses the car; avoid)
         self.pub(thr, steer)
         self.last_cmd = (thr, steer)
         if int(time.time() * 30) % 6 == 0:                   # ~5 Hz state log
