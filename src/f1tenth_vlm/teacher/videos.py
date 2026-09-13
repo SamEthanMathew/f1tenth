@@ -138,13 +138,17 @@ def slideshow(session: str, runs: list[tuple[str, str]], out: Path, k=50, seed=0
 
 
 if __name__ == "__main__":
-    a = argparse.ArgumentParser(); a.add_argument("--out", default="runs/report/video"); a.add_argument("--only-closed", action="store_true"); a.add_argument("--only-slides", action="store_true"); a = a.parse_args()
+    a = argparse.ArgumentParser(); a.add_argument("--out", default="runs/report/video")
+    a.add_argument("--only-closed", action="store_true"); a.add_argument("--only-slides", action="store_true")
+    a.add_argument("--run", default="runs/teacher_drive_a"); a.add_argument("--own", default="data/interim/sim_teacher01"); a.add_argument("--ref", default="data/interim/sim_ftg01")
+    a.add_argument("--session", default="sim_ftg01"); a.add_argument("--slides", default="probe_sim_ftg01:P0x10,probe_sim_ftg01_crop:P0x10")
+    a.add_argument("--tag", default="", help="suffix for output file names")
+    a = a.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-    a2 = a
-    if not a2.only_slides:
-      closed_loop(Path("runs/teacher_drive_a"), Path("data/interim/sim_teacher01"), Path("data/interim/sim_ftg01"), out / "closed_loop_data.mp4")
-      print("closed_loop_data.mp4 done", flush=True)
-    if a2.only_closed:
+    if not a.only_slides:
+        closed_loop(Path(a.run), Path(a.own), Path(a.ref), out / f"closed_loop_data{a.tag}.mp4")
+        print(f"closed_loop_data{a.tag}.mp4 done", flush=True)
+    if a.only_closed:
         raise SystemExit
-    slideshow("sim_ftg01", [("probe_sim_ftg01", "P0x10"), ("probe_sim_ftg01_crop", "P0x10")], out / "openloop_slideshow.mp4")
-    print("openloop_slideshow.mp4 done")
+    slideshow(a.session, [tuple(x.split(":")) for x in a.slides.split(",")], out / f"openloop_slideshow{a.tag}.mp4")
+    print(f"openloop_slideshow{a.tag}.mp4 done")
