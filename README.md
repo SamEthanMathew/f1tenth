@@ -44,7 +44,8 @@ src/f1tenth_vlm/
 ros2_ws/src/  f1tenth_vlm_bringup — launch files, params (colcon workspace)
 scripts/      numbered shell entry points, one per pipeline stage
 docker/       teacher-side image (CUDA + vLLM/transformers)
-docs/         design notes, data spec, track notes
+docs/         mechanical contracts: data spec, hardware, decisions log
+notes/        research design: thesis, teacher choice, student arch, ablations, roadmap
 ```
 
 ## Quickstart
