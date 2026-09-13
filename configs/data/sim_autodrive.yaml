@@ -27,6 +27,7 @@ frames:
   auto_exposure:                  # the sim scene is dim with 'Scene Light' off; mimic a camera AE
     target_p95: 200
     max_gain: 4.0
+    meter_from: 0.4                # fraction of the frame height above which we ignore (sky)
 
 horizon:
   n_waypoints: 10
