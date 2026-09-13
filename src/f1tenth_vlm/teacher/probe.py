@@ -97,7 +97,7 @@ def overlay(path: Path, s: dict, pred: np.ndarray, cot: str, title: str):
     import matplotlib.pyplot as plt
     fig = plt.figure(figsize=(14, 5))
     ax = fig.add_subplot(1, 2, 1); ax.imshow(np.concatenate(list(s["frames"]), 1)); ax.set_axis_off()
-    ax.set_title(f"{title}   t0={s['t0']:.1f}s  v={s['speed']:.2f} m/s   (4 frames, oldest→newest)")
+    ax.set_title(f"{title}   t0={s['t0']:.1f}s  v={s['speed']:.2f} m/s   (4 frames, oldest→newest)", fontsize=9, loc="left")
     ax = fig.add_subplot(1, 2, 2)
     ax.plot(s["hist_ego"][:, 1] * -1, s["hist_ego"][:, 0], "-", color="0.5", lw=2, label="history 1.6 s")
     ax.plot(-s["gt"][:, 1], s["gt"][:, 0], "g-", lw=2, label="odometry future 6.4 s")
