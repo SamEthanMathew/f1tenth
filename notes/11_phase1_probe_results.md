@@ -64,3 +64,29 @@ Lighting: use the menu's "Scene Light" *off* state (even, dim) + auto-exposure i
 (`frames.auto_exposure`); the "on" state is one harsh directional light with blown highlights.
 Six spectator views exist (Driver's/Bird's/God's Eye, Dashcam, Rearcam, Trackcam); none is a
 forward first-person view and none changes the sensor topic.
+
+### Nose-camera probe (session `sim_fc01`, 300 s, 640×360, HQ + Scene Light, road-metered AE)
+
+| | ADE@1 s | @2 s | @3 s | @6.4 s |
+|---|---|---|---|---|
+| teacher P0 ego×10, real frames | 0.200 | **0.385** | **0.548** | **1.37** |
+| teacher P0 ego×10, blank frames | 0.189 | 0.410 | 0.659 | 1.91 |
+| CTRV / CV from odometry | 0.228 / 0.233 | 0.476 / 0.456 | 0.687 / 0.639 | 1.74 / 1.79 |
+
+- **First time the teacher beats physics** (~20% at 2–3 s, 21% at 6.4 s) and **real frames beat
+  blank frames** (17% at 3 s, 28% at 6.4 s). Vision reaches the trajectory once the camera is a
+  camera. The first ~1 s is still history-dominated (blank ≈ real there).
+- Ego×10 remains essential (×1 is worse than physics). Prompt text still irrelevant.
+- CoC on the nose cam: "curve" on 37/37 real corners (13 false alarms on the 13 straights — it
+  says curve always on this track), side correct 74%.
+- Closed loop (`runs/teacher_drive_c/d/e`): still not a driver. 27/min collisions raw; 14/min with
+  AE in the driver + 1.0 m lookahead + 0.6 m/s, but then a **stationary-prior deadlock** appears
+  (v=0 history → "stay stopped" plan); a creep floor fixed the deadlock and brought collisions back
+  to 28/min through the PI throttle overshooting. Root causes: first second of the plan is
+  history-driven; 0.7 s latency in a 1.3 m corridor; post-collision history corruption.
+  Consistent with D1 — the teacher is a labeller, not a controller. Not worth more tracker tuning.
+- Sessions differ in difficulty (CTRV 0.35 vs 0.48 @2 s on ftg01 vs fc01); compare within session only.
+
+Decision update: with the nose camera the zero-shot **trajectories are usable as labels beyond
+~1.5 s** and the earlier "do not label with zero-shot trajectories" is relaxed to "label, but
+report CV/CTRV and prefer the SFT'd expert if it wins on the probe". E6c stays planned.

@@ -55,6 +55,10 @@ class Driver(Node):
 
     def on_img(self, m):
         img = np.frombuffer(m.data, np.uint8).reshape(m.height, m.width, 3)
+        if self.a.auto_exposure:                      # same road-metered AE as data/extract.py
+            roi = img[int(img.shape[0] * 0.4):]
+            g = float(np.clip(200.0 / max(float(np.percentile(roi, 95)), 1.0), 0.25, 4.0))
+            img = np.clip(img.astype(np.float32) * g, 0, 255).astype(np.uint8)
         self.frames.append((time.time(), img.copy()))
 
     def on_odom(self, m):
@@ -139,6 +143,8 @@ class Driver(Node):
         v_t = float(np.clip(seg.mean() / 0.1 if len(seg) else 0.0, 0.0, self.a.max_speed))
         if lx < 0.05 and j >= len(d) - 1:
             v_t = 0.0                                        # trajectory exhausted
+        if self.dmin > self.a.creep_clear:
+            v_t = max(v_t, self.a.creep)                     # never sit still: a stationary history makes the teacher predict 'stay stopped'
         err = v_t - self.speed
         self.i_err = float(np.clip(self.i_err + err / 30, -2, 2))
         thr = 0.08 + 0.02 * v_t + 0.05 * err + 0.02 * self.i_err
@@ -167,6 +173,9 @@ def main():
     p.add_argument("--max-steer-deg", type=float, default=30.0)
     p.add_argument("--log", default="/tmp/teacher_drive.jsonl")
     p.add_argument("--reset", action="store_true")
+    p.add_argument("--auto-exposure", type=int, default=1)
+    p.add_argument("--creep", type=float, default=0.35)
+    p.add_argument("--creep-clear", type=float, default=0.25, help="only creep if nearest wall is farther than this (m)")
     p.add_argument("--kick", type=float, default=2.0, help="drive straight this many seconds first so history is non-trivial")
     a = p.parse_args()
     rclpy.init(); n = Driver(a)
