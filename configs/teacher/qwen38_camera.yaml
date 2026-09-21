@@ -1,0 +1,82 @@
+# Camera-only general-VLM driver/labeller: Qwen3.8-27B (largest open VLM that fits Riddle's
+# 2x24 GB at FP8). Contrast with alpamayo2.yaml: no ego-motion history, no odometry, no lidar —
+# the model sees front-camera frames and nothing else, and emits a short driving *plan*
+# (distance / steer / speed segments) that sim/nodes/teacher_driver.py tracks with pure pursuit.
+name: qwen38_camera
+
+model:
+  repo_id: "Qwen/Qwen3.8-27B-FP8"     # 27B dense, natively multimodal, Apache-2.0; ~28 GB FP8
+  revision: "017b9c7af6b5689d5dd426a76e0bc077eb5ca20a"   # downloaded 2026-09-19
+  serve:                              # vLLM OpenAI-compatible server (scripts/02d_vlm_server.sh)
+    port: 8791
+    tensor_parallel: 2                # split across GPU 0 + GPU 1; neither holds 28 GB alone
+    pipeline_parallel: 1              # tried PP=2 (no per-layer all-reduce): 30 tok/s vs 40 with TP=2 for one stream. Keep TP.
+    gpu_memory_utilization: 0.80      # leaves room for the sim (~1.4 GB) and other users' jobs
+    max_model_len: 4096
+    max_num_seqs: 4                   # the driver keeps up to 2 calls in flight; the DeltaNet state cache scales with this (256 default = 6 GB)
+    speculative: null                 # tried ngram spec-decoding: with json_schema output the model pads whitespace to max_tokens -> parse failures. Keep off.
+    max_images: 4
+    enable_thinking: false            # thinking mode = seconds of extra latency per call
+
+input:
+  n_frames: 1                         # the model sees the newest frame (raw view + floor map of it)
+  frame_dt: 0.4                       # driver-side spacing of the frames it sends (only the last is used)
+  resize: [640, 360]                  # native sim nose-camera size; ~220 vision tokens/frame
+  gamma: 1.0                          # raw view only; was 0.5 while the sim's render texture was linear (fixed: sRGB, 2026-09-19)
+
+# Free-floor map (bird's-eye) rendered from the frame with the camera model below. Floor is
+# classed by colour (HSV value/saturation) and column-scanned from the image bottom so anything
+# above the first wall is occluded.
+bev:
+  lut: configs/teacher/floor_lut_sim.npy   # P(floor | RGB) fitted from lidar labels on data/interim/cal_fov60 (data/fit_floor_lut.py);
+                                      # null -> the hand-tuned HSV rules below (sim, sRGB camera)
+  res: 0.01                           # m per map pixel
+  x_min: 0.25                         # nearest floor row the camera sees (image bottom ~0.33 m)
+  x_max: 3.5
+  y_max: 1.5
+  floor_v_min: 12                     # below: barrier shadow side (V 2-11)
+  floor_s_max: 75                     # lit floor (V > dark_v): beige/grey, S 25-70 (sunlit) with the sRGB camera
+  dark_v: 60
+  dark_s_max: 60                      # floor in deep shadow: V 12-60, S 20-75, hue ~177 (skylit, bluish); barrier faces hue ~28, S > 150
+  floor_hue: [140, 255]               # PIL hue (0-255): cool (blue..magenta) pixels are floor regardless of S; barriers are hue 28-42
+  warm_hue_max: 26                    # lit floor is hue 7-24 (beige); lit barrier faces are hue 28-42 (brown) -> not floor...
+  bright_v: 140                       # ...unless brighter than any lit barrier face (sunlit floor reaches V 140-255, walls <= ~130)
+  wall_run_px: 4
+  clearance_m: 0.24                   # erode the free floor by car half-width (0.1) + nose swing + margin: white = safe positions for the car centre
+
+generate:
+  max_tokens: 120                     # reasoning (<=15 words) + <=5 integer path points + speed + exit
+  temperature: 0.1
+  top_p: 0.9
+  timeout_s: 30
+
+# Sim nose camera, fitted 2026-09-19 against lidar on sim_fc01 (wall-base row vs range, 8% median
+# error; nominal patch values 0.16 m / 5 deg put walls 2x too far). Real car: RealSense calibration.
+camera:
+  height_m: 0.223                    # fitted vs lidar on data/interim/cal_fov60 (data/fit_camera.py); nominal patch value 0.16 was 2x off
+  pitch_deg: 10.9                    # fitted; nominal 5.0
+  vfov_deg: 60.0                     # sim/patch_frontcam.py --vfov (was 42, D435-like)
+
+# Map polyline -> ground polyline -> 64-waypoint trajectory (0.1 s) so the existing tracker + reports are reused.
+plan:
+  wheelbase: 0.324
+  max_steer_deg: 30.0
+  max_speed: 0.7                      # hard cap on what the model may ask for, m/s
+  min_speed: 0.25                     # floor: creeping at 0.15 made the hairpins take 40 s each
+  speed_per_m: 0.22                   # extra cap: v <= this x path length, so a plan outlasts ~2 latency cycles
+  min_aim_m: 0.3                      # path points closer than this are dropped
+  lookahead_m: 0.7                    # pure-pursuit lookahead used to roll the bicycle along the polyline (min(this, length/2))
+  snap_m: 0.25                        # path points the model puts on non-floor move to the nearest floor within this (else the path is cut)
+  edge_m: 0.15                        # points closer than this to the side of their white run are moved to the run's centre...
+  max_run_m: 1.0                      # ...unless the run is wider than this (open area: the model's choice stands)
+  corrected_speed: 0.25               # speed when >= 3 points had to be moved onto floor (the model misread the map)
+  blocked_m: 0.8                      # free path shorter than this + model says exit left/right -> back up and swing the nose
+  reverse_m: 0.35
+  reverse_speed: 0.35
+
+# /predict adapter for the closed-loop driver (same npz contract as teacher/server.py)
+adapter:
+  port: 8790
+  log: runs/vlm_camera/calls.jsonl    # every call: frames' t0, raw JSON, latency
+  dump_frames: true                   # save the newest frame of each call next to the log
+  dump_raw: true                      # also the untouched frame as PNG (classifier calibration)

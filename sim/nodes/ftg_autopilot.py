@@ -2,7 +2,8 @@
 at the keyboard. Classical, lidar-only, deliberately simple; it is a data collector, not a baseline.
 
 Runs inside the devkit container:  python3 /tmp/ftg_autopilot.py [--secs N] [--throttle T] [--wobble]
-Sim conventions: steering_command +1 = RIGHT, throttle in [-1, 1]; lidar 1081 beams, -135..+135 deg.
+Sim conventions: steering_command +1 = LEFT (measured 2026-09-19, sim/nodes/probe_steer_sign.py; this file's
+lidar indexing is mirrored the same way, so it still works), throttle in [-1, 1]; lidar 1081 beams, -135..+135 deg.
 """
 import argparse, math, random, time
 import numpy as np

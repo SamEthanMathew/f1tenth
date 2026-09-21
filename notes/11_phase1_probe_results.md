@@ -39,7 +39,9 @@ Zero-shot Alpamayo-1.5-10B on AutoDRIVE RoboRacer frames (192×108, chase-cam):
 
 ## Sim facts learned (all encoded in `sim/nodes/ftg_autopilot.py`)
 
-- `steering_command` +1 = **right**. `throttle_command` in [-1,1]; 0.3 ≈ 3 m/s, floor ≈ 0.1.
+- ~~`steering_command` +1 = **right**. `throttle_command` in [-1,1]; 0.3 ≈ 3 m/s, floor ≈ 0.1.~~
+  **Both wrong** (measured 2026-09-19, `12`): +1 = **LEFT**, and throttle is a linear speed
+  setpoint ≈ 0.04 per m/s (0.02 → 0.5 m/s). Every closed-loop run below steered inverted.
 - Lidar array is reversed vs ROS: index 0 = +135° (left). 1081 beams.
 - Commands must be republished faster than the 11 Hz sensor tick or throttle is zeroed.
 - Track is a ~4 × 15 m loop, corridor ≈ 1.3 m wide; ~25 m per lap.

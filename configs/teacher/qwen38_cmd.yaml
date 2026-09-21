@@ -1,0 +1,103 @@
+# Camera-only Qwen3.8-27B driver, DIRECT-COMMAND variant of qwen38_camera.yaml: the model answers
+#   [speed -1..1] [direction -1..1] [reasoning]      (output.format: bracket; or CLEAR/BEND/FORWARD/TURN lines)
+# and the adapter rolls that out as a constant-steer arc. Nothing is snapped or re-centred — the
+# question this config asks is whether a clearer prompt (lap-time goal, latency stated, wider
+# camera) can replace the metric crutches that made qwen38_camera.yaml collision-free (notes/12).
+# Needs the WIDE sim build (960x360 at the same 60 deg vertical FOV -> 114 deg horizontal):
+#   sim/patch_frontcam.py --dst ~/autodrive_sim_wide --size 960 360 ; AUTODRIVE_DIR=~/autodrive_sim_wide sim/restart_sim.sh
+# Serve:  CFG=configs/teacher/qwen38_cmd.yaml scripts/02d_vlm_server.sh adapter   (vllm stays as is)
+# Drive:  CFG=configs/teacher/qwen38_cmd.yaml scripts/02e_vlm_drive.sh cmd_a 195
+name: qwen38_cmd
+
+model:
+  repo_id: "Qwen/Qwen3.8-27B-FP8"
+  revision: "017b9c7af6b5689d5dd426a76e0bc077eb5ca20a"
+  serve:                              # identical to qwen38_camera.yaml: the same vllm process serves both configs
+    port: 8791
+    tensor_parallel: 2
+    pipeline_parallel: 1
+    gpu_memory_utilization: 0.80
+    max_model_len: 4096
+    max_num_seqs: 4
+    speculative: null
+    max_images: 4
+    enable_thinking: false
+
+input:
+  n_frames: 1
+  frame_dt: 0.4
+  resize: [960, 360]                  # wide build: same vertical FOV as 640x360, 1.5x the horizontal (114 deg). The
+                                      # lidar-fitted camera.* stay valid because only the aspect changed. ~330 vision tokens.
+  gamma: 1.0
+  send_bev: true                      # false = perspective view only (ablation b in notes/12, never run with the steering sign fixed)
+
+output:
+  mode: command                       # "path" = draw on the map (qwen38_camera.yaml); "command" = the model answers a command
+  format: lines                       # "lines" = CLEAR/BEND/FORWARD/TURN (prompt c0.6, runs cmd_a-f); "bracket" = [speed -1..1] [direction -1..1 (-1 = LEFT)] [reasoning]
+  reasoning_first: true               # bracket: [reasoning] [speed] [direction] instead of [speed] [direction] [reasoning]. Numbers first
+                                      # (cmd_i) produced "nose-in; backing up" AFTER [+0.30] had already been emitted: 6 collisions/min
+  latency_s: 2.5                      # told to the model: image age when its command reaches the wheels
+  hold_s: 1.5                         # told to the model: how long the command is held (period 0.9 s x 2 in flight -> ~1.2-1.8 s)
+  turn_deg: 45                        # TURN 1.0 = this much heading change at full lock, then straight (0.3 = 13 deg nudge).
+                                      # A held steer instead (cmd_b) turned "-0.3 to stay centred" into a 30 deg swing into the wall.
+  prev_context: false                 # tell the model its previous command? Offline it anchored on it (copied the bend side) -> off
+
+history:
+  mode: counts                        # lines format: none (= prompt c0.6, runs cmd_a-f) | counts | outcome ("reaction": for each of the last 3
+                                      # commands, how the free floor straight ahead on the map changed and the car's speed — camera-only)
+  n: 12                               # the model's own last n commands (age, values, car speed, free floor ahead, reasoning) go in the prompt
+                                      # as MEMORY, so "forward-back-forward at the same wall" is visible to it. Text, not frames:
+                                      # 12 frames would be ~4k vision tokens (over max_model_len) and ~5x the latency.
+  verbatim: 0                         # how many of those are quoted word for word (the rest is counts + mean speed). 12 (cmd_g)
+                                      # and 3 (cmd_h) both made the model copy the quoted command into every answer -> 0
+
+bev:                                  # as qwen38_camera.yaml except the map is as wide as the new view
+  lut: configs/teacher/floor_lut_sim.npy
+  res: 0.01
+  x_min: 0.25
+  x_max: 3.5
+  y_max: 2.0
+  floor_v_min: 12
+  floor_s_max: 75
+  dark_v: 60
+  dark_s_max: 60
+  floor_hue: [140, 255]
+  warm_hue_max: 26
+  bright_v: 140
+  wall_run_px: 4
+  clearance_m: 0.24
+
+generate:
+  max_tokens: 60                      # four short lines; fewer output tokens than the JSON plan (~90) -> lower latency (~0.8 s vs 2.4 s)
+  constrain: true                     # decode under prompts.DRIVE_CMD_REGEX (vLLM structured_outputs); off -> the model sometimes answers in prose
+  temperature: 0.1
+  top_p: 0.9
+  timeout_s: 30
+
+camera:                               # unchanged: fitted vs lidar at vfov 60 (notes/12); the wide build keeps vfov 60
+  height_m: 0.223
+  pitch_deg: 10.9
+  vfov_deg: 60.0
+
+plan:
+  wheelbase: 0.324
+  max_steer_deg: 30.0
+  max_speed: 1.0                      # "drive faster": 2x the path-mode cap. At 2.5 s latency that is 2.5 m of blind travel per plan.
+  min_speed: 0.3
+  reverse_m: 0.35                     # FORWARD < 0: back up this far with the nose swinging toward TURN, then hold
+  reverse_speed: 0.35
+  # path-mode knobs, kept so output.mode: path works with this config for the "no snapping" ablation:
+  snap_m: 0                           # 0 = trust the model's points as drawn (qwen38_camera.yaml: 0.25 = snap to nearest floor)
+  edge_m: 0.15
+  max_run_m: 1.0
+  speed_per_m: 0.3
+  min_aim_m: 0.3
+  lookahead_m: 0.7
+  corrected_speed: 0.25
+  blocked_m: 0.8
+
+adapter:
+  port: 8790
+  log: runs/vlm_cmd/calls.jsonl
+  dump_frames: true
+  dump_raw: true

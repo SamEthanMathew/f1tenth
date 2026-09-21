@@ -30,6 +30,8 @@ one of them in the same commit.
 | [09_related_work.md](09_related_work.md) | Annotated bibliography with links |
 | [10_roadmap.md](10_roadmap.md) | Phased plan mapped onto the pipeline stages |
 | [11_phase1_probe_results.md](11_phase1_probe_results.md) | Phase-1 gate result on sim: teacher trajectories = history extrapolation; reasoning sees corners |
+| [12_camera_only_vlm.md](12_camera_only_vlm.md) | Qwen3.8-27B drives the sim from the camera alone (floor map + plan polyline); collision-free lap; sim steering/throttle conventions corrected |
+| [13_direct_command_vlm.md](13_direct_command_vlm.md) | No snapping: the same VLM answers FORWARD/TURN directly (wide camera, lap-time prompt, 0.9 s/call); ~2 laps per run, ~1 collision/min; what each failure was |
 
 Conventions: ego frame is +x forward, +y left, metres, origin at rear axle (see
 `docs/DATA_SPEC.md`). "Teacher" always means the offline VLA; "student" always means the

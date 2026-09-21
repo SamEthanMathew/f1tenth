@@ -26,5 +26,11 @@ Scaffold only. Implemented: configs, schema, prompts, teacher client, student mo
 train loop, ONNX export. Stubbed (`NotImplementedError`): bag extraction, dataset packing,
 closed-loop sim eval, on-car TensorRT inference. Stage 1 (record a lap) unblocks the rest.
 AutoDRIVE RoboRacer sim is installed and runnable headless via `sim/up.sh` (see `sim/README.md`).
+Camera-only general-VLM driver (Qwen3.8-27B via vLLM, `configs/teacher/qwen38_camera.yaml`,
+`scripts/00b`/`02d`/`02e`) drives a collision-free lap in the sim at ~0.2 m/s — `notes/12`.
+Direct-command variant (`configs/teacher/qwen38_cmd.yaml`: the model answers FORWARD/TURN, nothing
+snapped, wide 960x360 build `~/autodrive_sim_wide`) does 1.6–1.85 laps per 195 s at 0.3–1 collision/min — `notes/13`. The `[speed] [direction] [reasoning]`
+format + memory variant (`output.format: bracket`) is 4–10x worse; `notes/13` addendum says why.
+Sim facts that bit us: `steering_command +1 = LEFT`; throttle is a speed setpoint ≈ 0.04 per m/s.
 Research design (why, not how) lives in `notes/` — read `notes/README.md` before changing
 architecture, losses, or the teacher.

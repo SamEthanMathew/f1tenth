@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Move the RoboRacer sim's published camera from the tail to the nose (where the LIDAR is) and
-enlarge its render texture. Edits a COPY of the Unity build with UnityPy; the upstream checkout
+enlarge its render texture (and make it sRGB so the published frame is as bright as the
+screen). Edits a COPY of the Unity build with UnityPy; the upstream checkout
 is never touched. Defaults model a RealSense D435 colour stream (69x42 deg) at 640x360.
 
   python3 sim/patch_frontcam.py --src ~/AutoDRIVE-RoboRacer-Sim-Racing --dst ~/autodrive_sim_frontcam \
@@ -19,8 +20,9 @@ p.add_argument("--src", default="/usr1/home/semathew/AutoDRIVE-RoboRacer-Sim-Rac
 p.add_argument("--dst", default="/usr1/home/semathew/autodrive_sim_frontcam")
 p.add_argument("--pos", type=float, nargs=3, default=[0.0, 0.16, 0.13], help="x right, y up, z forward (m), car frame")
 p.add_argument("--pitch-deg", type=float, default=5.0, help="downward pitch")
-p.add_argument("--vfov", type=float, default=42.0, help="vertical FOV deg (D435 colour: 42; 16:9 -> ~69 horizontal)")
+p.add_argument("--vfov", type=float, default=60.0, help="vertical FOV deg (16:9 -> ~92 horizontal). D435 colour would be 42 (~69 h); wider keeps both walls in view in the hairpins")
 p.add_argument("--size", type=int, nargs=2, default=[640, 360])
+p.add_argument("--no-srgb", action="store_true", help="keep the stock linear render texture (published image ~gamma-2.2 dark)")
 a = p.parse_args()
 
 src, dst = Path(a.src), Path(a.dst)
@@ -43,7 +45,10 @@ for obj in env.objects:
         done.add("cam")
     if obj.type.name == "RenderTexture" and obj.path_id == RT_PATH_ID:
         rt = obj.read(); print("before RT:", rt.m_Name, rt.m_Width, rt.m_Height)
-        rt.m_Width, rt.m_Height = a.size; rt.save(); done.add("rt")
+        rt.m_Width, rt.m_Height = a.size
+        if not a.no_srgb:
+            rt.m_SRGB = True     # stock RT is linear while the project is sRGB-displayed: the published frame came out ~gamma-2.2 dark
+        rt.save(); done.add("rt")
 assert done == {"cam", "rt"}, done
 for name, f in env.files.items():
     out = D / Path(name).name
