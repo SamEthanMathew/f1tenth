@@ -46,6 +46,7 @@ scripts/      numbered shell entry points, one per pipeline stage
 docker/       teacher-side image (CUDA + vLLM/transformers)
 docs/         mechanical contracts: data spec, hardware, decisions log
 notes/        research design: thesis, teacher choice, student arch, ablations, roadmap
+docs/RESEARCH_OVERVIEW.md  one-page summary: direction, what we tried, results, videos (media/)
 ```
 
 ## Quickstart
